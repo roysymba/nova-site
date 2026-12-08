@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Nova Assistant</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f1f5f9; --panel: #ffffff; --border: #e2e8f0;
+    --text: #1e293b; --sub: #64748b; --bubble: #ffffff;
+    --accent: #4f46e5; --accent-2: #7c3aed;
+  }
+  body.dark {
+    --bg: #020617; --panel: #0f172a; --border: #1e293b;
+    --text: #f1f5f9; --sub: #94a3b8; --bubble: #1e293b;
+  }
+  html, body { height: 100%; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--text); display: flex;
+  }
+  #app { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+  header {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 16px; background: var(--panel); border-bottom: 1px solid var(--border);
+  }
+  .logo {
+    width: 38px; height: 38px; border-radius: 12px; display: flex; align-items: center;
+    justify-content: center; font-size: 20px; color: #fff;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  }
+  h1 { font-size: 16px; } .status { font-size: 12px; color: var(--sub); }
+  .spacer { flex: 1; }
+  .iconbtn {
+    border: none; background: none; font-size: 19px; cursor: pointer;
+    padding: 6px; border-radius: 8px; opacity: .55; transition: .15s;
+  }
+  .iconbtn:hover { background: var(--bg); }
+  .iconbtn.on { opacity: 1; outline: 2px solid var(--accent); }
+  main { flex: 1; overflow-y: auto; padding: 24px 16px; }
+  #chat { max-width: 680px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+  .msg {
+    max-width: 85%; padding: 12px 16px; border-radius: 16px; font-size: 14px;
+    line-height: 1.55; white-space: pre-wrap; word-wrap: break-word;
+    box-shadow: 0 1px 2px rgba(0,0,0,.06);
+  }
+  .user { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 5px; }
+  .bot { align-self: flex-start; background: var(--bubble); border-bottom-left-radius: 5px; }
+  footer { border-top: 1px solid var(--border); background: var(--panel); padding: 12px 16px 10px; }
+  #inner { max-width: 680px; margin: 0 auto; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .chip {
+    border: 1px solid var(--border); background: var(--bg); color: var(--sub);
+    border-radius: 999px; padding: 6px 12px; font-size: 12px; cursor: pointer; transition: .15s;
+  }
+  .chip:hover { border-color: var(--accent); color: var(--accent); }
+  .row { display: flex; gap: 8px; align-items: flex-end; }
+  textarea {
+    flex: 1; resize: none; border: 1px solid var(--border); background: var(--bg);
+    color: var(--text); border-radius: 12px; padding: 12px 14px; font-size: 14px;
+    font-family: inherit; outline: none; max-height: 130px;
+  }
+  textarea:focus { border-color: var(--accent); }
+  .send {
+    width: 44px; height: 44px; border: none; border-radius: 12px; background: var(--accent);
+    color: #fff; font-size: 18px; cursor: pointer;
+  }
+  .send:disabled { opacity: .4; cursor: default; }
+  .note { text-align: center; font-size: 11px; color: var(--sub); margin-top: 8px; }
+  .modal-bg {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,.45);
+    align-items: center; justify-content: center; z-index: 50;
+  }
+  .modal-bg.open { display: flex; }
+  .modal {
+    background: var(--panel); border-radius: 16px; padding: 24px; width: 90%; max-width: 420px;
+    box-shadow: 0 20px 50px rgba(0,0,0,.3);
+  }
+  .modal h2 { font-size: 17px; margin-bottom: 6px; }
+  .modal p { font-size: 13px; color: var(--sub); margin-bottom: 14px; line-height: 1.5; }
+  .modal input {
+    width: 100%; border: 1px solid var(--border); background: var(--bg); color: var(--text);
+    border-radius: 10px; padding: 10px 12px; font-size: 14px; outline: none; margin-bottom: 14px;
+  }
+  .modal .btns { display: flex; justify-content: flex-end; gap: 8px; }
+  .btn { border: none; border-radius: 8px; padding: 9px 16px; font-size: 13px; cursor: pointer; font-weight: 600; }
+  .btn.primary { background: var(--accent); color: #fff; }
+  .btn.ghost { background: none; color: var(--sub); }
+  .dots { display: flex; gap: 4px; padding: 4px 0; }
+  .dots span { width: 8px; height: 8px; border-radius: 50%; background: var(--sub); animation: bounce 1s infinite; }
+  .dots span:nth-child(2) { animation-delay: .15s; }
+  .dots span:nth-child(3) { animation-delay: .3s; }
+  @keyframes bounce { 0%,60%,100% { transform: translateY(0); } 30% { transform: translateY(-5px); } }
+  .rec { animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity: .4; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="logo">🤖</div>
+    <div>
+      <h1>Nova Assistant</h1>
+      <div class="status" id="status">Online · Demo mode</div>
+    </div>
+    <div class="spacer"></div>
+    <button class="iconbtn" id="speakBtn" title="Spoken replies">🔈</button>
+    <button class="iconbtn" id="handsBtn" title="Hands-free mode">🎧</button>
+    <button class="iconbtn" id="darkBtn" title="Toggle dark mode">🌙</button>
+    <button class="iconbtn" id="setBtn" title="Settings">⚙️</button>
+  </header>
+  <main><div id="chat"></div></main>
+  <footer>
+    <div id="inner">
+      <div class="chips" id="chips"></div>
+      <form class="row" id="form">
+        <button type="button" class="iconbtn" id="langBtn" title="Voice language" style="font-size:13px;font-weight:700">EN</button>
+        <button type="button" class="iconbtn" id="micBtn" title="Voice input">🎙️</button>
+        <textarea id="input" rows="1" placeholder="Ask Nova anything…"></textarea>
+        <button type="submit" class="send" id="sendBtn" aria-label="Send">➤</button>
+      </form>
+      <div class="note" id="note">Demo mode: replies are built-in. Add your backend URL in ⚙️ Settings to talk to a real AI.</div>
+    </div>
+  </footer>
+</div>
+
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <h2>Settings ⚙️</h2>
+    <p>Paste your <b>backend URL</b> (from the beginner guide, e.g. https://nova-backend.onrender.com). Your AI key stays safely on that server — never in this website.</p>
+    <input type="url" id="urlInput" placeholder="https://nova-backend.onrender.com" />
+    <div class="btns">
+      <button class="btn ghost" id="cancelBtn">Cancel</button>
+      <button class="btn primary" id="saveBtn">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  // ---------- state ----------
+  let backendUrl = localStorage.getItem("nova-url") || "";
+  let dark = localStorage.getItem("nova-theme") === "dark";
+  let speakOn = false, handsFree = false, speaking = false, listening = false, busy = false;
+  let voiceLang = localStorage.getItem("nova-voice-lang") || "en-IN";
+  let clientId = localStorage.getItem("nova-client-id");
+  if (!clientId) {
+    clientId = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+    localStorage.setItem("nova-client-id", clientId);
+  }
+  const history = []; // { role, content }
+
+  // ---------- elements ----------
+  const $ = (id) => document.getElementById(id);
+  const chat = $("chat"), input = $("input"), main = $("main"), status = $("status"), note = $("note");
+
+  // ---------- theming ----------
+  if (dark) { document.body.classList.add("dark"); $("darkBtn").textContent = "☀️"; }
+  $("darkBtn").onclick = () => {
+    dark = !dark;
+    document.body.classList.toggle("dark", dark);
+    $("darkBtn").textContent = dark ? "☀️" : "🌙";
+    localStorage.setItem("nova-theme", dark ? "dark" : "light");
+  };
+
+  // ---------- demo brain (used until a backend URL is set) ----------
+  const timeNow = () => new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  function demoReply(q) {
+    const t = q.toLowerCase();
+    if (t.includes("joke")) return "Why do programmers prefer dark mode? Because light attracts bugs! 🐛";
+    if (t.includes("time")) return "⏰ It's " + timeNow() + ".";
+    if (t.includes("date") || t.includes("today"))
+      return "🗓️ Today is " + new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" }) + ".";
+    if (t.includes("email") || t.includes("write")) return "✍️ Demo mode has a few built-in replies. Connect a real AI in ⚙️ Settings and I can write anything you like.";
+    if (t.includes("hello") || t.includes("hi")) return "Hello! 😊 Connect me to a real AI via ⚙️ Settings and I become a genuine assistant. For now I know a few party tricks.";
+    return "🤖 That one needs the real AI! Open ⚙️ Settings, paste your backend URL (see the beginner guide), and I'll answer anything.";
+  }
+
+  // ---------- chat rendering ----------
+  function addMsg(role, text) {
+    const div = document.createElement("div");
+    div.className = "msg " + role;
+    div.textContent = text;
+    chat.appendChild(div);
+    main.scrollTop = main.scrollHeight;
+    return div;
+  }
+  function setTyping(on) {
+    busy = on;
+    $("sendBtn").disabled = on;
+    if (on) {
+      const d = document.createElement("div");
+      d.className = "msg bot"; d.id = "typing";
+      d.innerHTML = '<div class="dots"><span></span><span></span><span></span></div>';
+      chat.appendChild(d);
+    } else {
+      const t = $("typing"); if (t) t.remove();
+    }
+    main.scrollTop = main.scrollHeight;
+  }
+  function refreshHeader() {
+    status.textContent = speaking ? "Speaking… tap 🎙️ to interrupt"
+      : listening ? "Listening… 🎙️"
+      : handsFree ? "Hands-free mode 🎧"
+      : busy ? "Typing…"
+      : backendUrl ? "Online · Live AI" : "Online · Demo mode";
+    note.textContent = backendUrl
+      ? "Live AI via your backend. The API key stays on the server."
+      : "Demo mode: replies are built-in. Add your backend URL in ⚙️ Settings to talk to a real AI.";
+    $("handsBtn").classList.toggle("on", handsFree);
+    $("speakBtn").classList.toggle("on", speakOn);
+  }
+
+  // ---------- speech ----------
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  function stopSpeech() { if (window.speechSynthesis) window.speechSynthesis.cancel(); speaking = false; refreshHeader(); }
+  function speak(text, onDone) {
+    if (!window.speechSynthesis || !text.trim()) { if (onDone) onDone(); return; }
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text.replace(/[*#_`]/g, "").slice(0, 600));
+    u.lang = voiceLang;
+    const v = window.speechSynthesis.getVoices().find((x) => x.lang === voiceLang)
+      || window.speechSynthesis.getVoices().find((x) => x.lang.startsWith(voiceLang.split("-")[0]));
+    if (v) u.voice = v;
+    u.onstart = () => { speaking = true; refreshHeader(); };
+    u.onend = () => { speaking = false; refreshHeader(); if (onDone) onDone(); };
+    u.onerror = () => { speaking = false; refreshHeader(); };
+    window.speechSynthesis.speak(u);
+  }
+  function startListening() {
+    if (!SR) { addMsg("bot", "🎙️ Voice input needs Chrome or Edge."); return; }
+    stopSpeech();
+    const rec = new SR();
+    rec.lang = voiceLang;
+    rec.onresult = (e) => {
+      listening = false;
+      const said = e.results[0][0].transcript;
+      if (handsFree) send(said); else input.value = said;
+      refreshHeader();
+    };
+    rec.onend = () => { listening = false; refreshHeader(); };
+    rec.onerror = () => { listening = false; refreshHeader(); };
+    try { rec.start(); listening = true; refreshHeader(); } catch (e) {
+      setTimeout(() => { try { rec.start(); listening = true; refreshHeader(); } catch (e2) {} }, 350);
+    }
+  }
+  $("micBtn").onclick = () => {
+    if (speaking) { stopSpeech(); return; }
+    if (listening) return;
+    startListening();
+  };
+  $("langBtn").onclick = () => {
+    voiceLang = voiceLang === "en-IN" ? "hi-IN" : "en-IN";
+    localStorage.setItem("nova-voice-lang", voiceLang);
+    $("langBtn").textContent = voiceLang === "en-IN" ? "EN" : "हिं";
+  };
+  $("langBtn").textContent = voiceLang === "en-IN" ? "EN" : "हिं";
+  $("speakBtn").onclick = () => { speakOn = !speakOn; if (!speakOn) stopSpeech(); refreshHeader(); };
+  $("handsBtn").onclick = () => {
+    handsFree = !handsFree;
+    if (handsFree && !speakOn) speakOn = true;
+    if (!handsFree) stopSpeech();
+    refreshHeader();
+  };
+
+  // ---------- sending ----------
+  async function send(raw) {
+    const text = (raw !== undefined ? raw : input.value).trim();
+    if (!text || busy) return;
+    input.value = ""; input.style.height = "auto";
+    addMsg("user", text);
+    stopSpeech();
+    setTyping(true);
+    history.push({ role: "user", content: text });
+
+    let reply = "";
+    if (backendUrl) {
+      try {
+        const res = await fetch(backendUrl.replace(/\/+$/, "") + "/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Nova-Client": clientId },
+          body: JSON.stringify({ stream: true, messages: history.slice(-20) }),
+        });
+        const ct = (res.headers.get("content-type") || "");
+        if (ct.includes("application/json")) {
+          const data = await res.json();
+          if (data.error) throw new Error(data.error);
+          reply = data.reply || "(empty response)";
+        } else {
+          // Streamed NDJSON: delta events, then done/error
+          const div = addMsg("bot", "");
+          const reader = res.body.getReader();
+          const dec = new TextDecoder();
+          let buf = "", completed = false, err = null;
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            buf += dec.decode(value, { stream: true });
+            const lines = buf.split("\n");
+            buf = lines.pop();
+            for (const line of lines) {
+              if (!line.trim()) continue;
+              let evt; try { evt = JSON.parse(line); } catch (e) { continue; }
+              if (evt.type === "delta") { reply += evt.text; div.textContent = reply; main.scrollTop = main.scrollHeight; }
+              else if (evt.type === "done") completed = true;
+              else if (evt.type === "error") { err = evt.message; break; }
+            }
+            if (err) break;
+          }
+          setTyping(false); $("typing");
+          if (!reply.trim()) throw new Error(err || "The backend stream ended before any response arrived.");
+          if (!completed) reply += "\n\n⚠️ Connection ended early — this reply may be incomplete.";
+          div.textContent = reply;
+        }
+      } catch (e) {
+        reply = "⚠️ " + e.message + "\n\nFalling back to demo mode. " + demoReply(text);
+      }
+    } else {
+      reply = demoReply(text);
+    }
+
+    if (reply) {
+      const div = $("typing");
+      if (div) div.remove();
+      setTyping(false);
+      addMsg("bot", reply);
+      history.push({ role: "assistant", content: reply });
+      if (speakOn) {
+        speak(reply, () => { if (handsFree) setTimeout(startListening, 300); });
+      } else if (handsFree) {
+        setTimeout(startListening, 300);
+      }
+    } else {
+      setTyping(false);
+    }
+    refreshHeader();
+  }
+
+  $("form").addEventListener("submit", (e) => { e.preventDefault(); send(); });
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
+  });
+  input.addEventListener("input", () => {
+    input.style.height = "auto";
+    input.style.height = Math.min(input.scrollHeight, 130) + "px";
+  });
+
+  // ---------- suggestions ----------
+  const chips = ["💡 Give me an idea", "✍️ Help me write an email", "😂 Tell me a joke", "🗓️ What's the date?"];
+  chips.forEach((c) => {
+    const b = document.createElement("button");
+    b.className = "chip"; b.textContent = c;
+    b.onclick = () => send(c.replace(/^\S+\s/, ""));
+    $("chips").appendChild(b);
+  });
+
+  // ---------- settings ----------
+  $("setBtn").onclick = () => { $("urlInput").value = backendUrl; $("modalBg").classList.add("open"); };
+  $("cancelBtn").onclick = () => $("modalBg").classList.remove("open");
+  $("saveBtn").onclick = () => {
+    backendUrl = $("urlInput").value.trim();
+    localStorage.setItem("nova-url", backendUrl);
+    $("modalBg").classList.remove("open");
+    refreshHeader();
+  };
+  $("modalBg").addEventListener("click", (e) => { if (e.target === $("modalBg")) $("modalBg").classList.remove("open"); });
+
+  // ---------- boot ----------
+  addMsg("bot", "Hi! 👋 I'm Nova, your AI assistant. " + (backendUrl
+    ? "You're connected to a live AI — ask me anything!"
+    : "I'm in demo mode right now. Add your backend URL in ⚙️ Settings and I become a real AI assistant."));
+  refreshHeader();
+})();
+</script>
+</body>
+</html>
